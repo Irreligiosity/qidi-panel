@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-rc.2 · offline candidate
+
+- Add model icons to uncrowded bed maps. Tap an icon or number to see that part enlarged, with its name and bed position retained through confirmation.
+- Project each named part from the active G-code in a background process. Fall back to a labeled outline or name when a reliable match is unavailable. Clear stale drawings when the selection or job changes.
+- Add a mixed plate to the simulator on **3** and keep ten identical spacers on **2**. Handle missing temperature readings in the demo.
+- Add 13 software tests for model isolation, file changes, selection, redraws, missing data and locked controls. No dependency, control mode or installation change. Hardware testing of this version is pending.
+
 ## 0.1.0-rc.1
 
 First experimental release candidate. A limited VIEW trial passed on one printer. Full hardware acceptance remains open.

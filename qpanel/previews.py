@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 from .machine import Blocked, Details, gcode_path, number, safe_path
 from .moon import Unavailable
 from .thumbnail import MAX_IMAGE, embedded, picture
-from .toolpath import MAX_BYTES, PreviewCancelled
+from .toolpath import MAX_BYTES, MAX_PARTS, PreviewCancelled
 
 SIZE = (314, 308)
 BUDGET = 8200
@@ -205,11 +205,12 @@ class Cache:
             pass
 
 
-def projection(path, stop):
+def projection(path, stop, *, parts=False):
     """Use a separate low-priority process so long files cannot delay taps."""
     if not path or not 0 < path.stat().st_size <= MAX_BYTES:
         return None
-    cmd = [sys.executable, "-B", "-m", "qpanel.previews", "--toolpath", str(path)]
+    mode = "--parts" if parts else "--toolpath"
+    cmd = [sys.executable, "-B", "-m", "qpanel.previews", mode, str(path)]
     with subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -232,7 +233,21 @@ def projection(path, stop):
                     pass
             if not proc.returncode and 0 < len(raw) <= MAX_ENTRY:
                 img = json.loads(raw)
-                if valid(img):
+                if parts:
+                    if (
+                        isinstance(img, dict)
+                        and len(img) <= MAX_PARTS
+                        and all(
+                            re.fullmatch(r"[A-Z0-9_.-]{1,240}", k)
+                            and valid(v)
+                            and v["w"] <= 264
+                            and v["h"] <= 122
+                            and len(v["boxes"]) <= 960
+                            for k, v in img.items()
+                        )
+                    ):
+                        return img
+                elif valid(img):
                     return img
         finally:
             if proc.poll() is None:
@@ -250,6 +265,25 @@ class Previews:
         self.root = root
         self.cache = Cache(cache)
         self.toolpath = toolpath
+
+    def parts(self, f, stop=lambda: False):
+        """Never substitute the whole plate or a different file for a part."""
+        if not self.toolpath or not gcode_path(f.path) or not (f.size > 0 and f.modified > 0):
+            return {}
+        path = local_path(self.root, f.path)
+        if not path or not same_file(path, f) or stop():
+            return {}
+        before = path.stat()
+        result = projection(path, stop, parts=True)
+        after = path.stat()
+        if (
+            stop()
+            or before.st_mtime_ns != after.st_mtime_ns
+            or before.st_ino != after.st_ino
+            or not same_file(path, f)
+        ):
+            return {}
+        return result or {}
 
     def load(self, f, notify=lambda d: None, stop=lambda: False):
         if not gcode_path(f.path):
@@ -321,7 +355,27 @@ class Previews:
         return replace(d, image=img, source=source, loading=False)
 
 
-def render_one(path):
+def part_models(path):
+    from .toolpath import raster_points, segments
+    from .thumbnail import fit_pixels
+
+    groups = segments(path, split=True)
+    budget = min(960, 22000 // max(1, len(groups)))
+    images = {}
+    for name, edges in groups.items():
+        if len(edges) < 18:
+            continue
+        try:
+            pixels = raster_points(edges, 174, elevated=True)
+            model = fit_pixels(*pixels, (264, 122), budget)
+            if valid(model) and len(model["boxes"]) <= budget:
+                images[name] = model
+        except (ValueError, ArithmeticError):
+            continue
+    return images
+
+
+def render_one(path, parts=False):
     if hasattr(os, "nice"):
         os.nice(15)
     if sys.platform.startswith("linux"):
@@ -329,6 +383,9 @@ def render_one(path):
 
         resource.setrlimit(resource.RLIMIT_CPU, (65, 70))
         resource.setrlimit(resource.RLIMIT_AS, (192 * 1024**2, 192 * 1024**2))
+    if parts:
+        sys.stdout.write(json.dumps(part_models(path), separators=(",", ":")))
+        return
     from .toolpath import project
 
     image = project(path, SIZE, BUDGET)
@@ -338,6 +395,6 @@ def render_one(path):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] != "--toolpath":
+    if len(sys.argv) != 3 or sys.argv[1] not in ("--toolpath", "--parts"):
         raise SystemExit(2)
-    render_one(Path(sys.argv[2]))
+    render_one(Path(sys.argv[2]), sys.argv[1] == "--parts")

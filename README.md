@@ -2,9 +2,9 @@
 
 **Use the original X-Plus 3 touchscreen with a mainline Klipper setup.** QIDI Panel is an independent community project. It runs on the printer’s Linux host and talks to Moonraker. It draws on the factory serial LCD and reads taps through the existing connector. The design needs no second display computer, permanent bridge or LCD firmware flash.
 
-**0.1.0-rc.1 · experimental · VIEW tested on one X-Plus 3**
+**0.1.0-rc.2 · offline candidate · RC1 tested in VIEW on one X-Plus 3**
 
-The original touchscreen connected through the printer’s own UART. The service reported a ready display, read Klipper status and registered a touch at **115200 baud**. Start at this speed. The faster link dropped twice on this host.
+In the RC1 printer trial the original touchscreen connected through the printer’s own UART. The service reported a ready display, read Klipper status and registered a touch at **115200 baud**. Start at this speed. The faster link dropped twice on this host.
 
 **VIEW blocks printer commands, including the on-screen stop.** Keep an independent stop available. Motion, heating, print controls and object exclusion have only been tested in software. See the [test record](docs/TESTING.md) for the exact setup and open checks.
 
@@ -12,9 +12,9 @@ The original touchscreen connected through the printer’s own UART. The service
 | --- | --- |
 | ![Simulated dashboard with temperatures and controls](docs/screens/home.png) | ![Simulated turbine wheel preview and print estimates](docs/screens/preview.png) |
 | **Print progress** | **Select a part to skip** |
-| ![Simulated print with a model thumbnail](docs/screens/job.png) | ![Simulated bed with the fifth of ten parts selected](docs/screens/objects.png) |
+| ![Simulated print with a model thumbnail](docs/screens/job.png) | ![Simulated mixed plate with a turbine wheel selected and enlarged](docs/screens/mixed.png) |
 
-*All four images are software simulations with generated parts, sample readings and approximate LCD fonts.*
+*These are simulator views with generated parts, sample readings and approximate LCD fonts.*
 
 ## Try it offline
 
@@ -29,8 +29,11 @@ py -3.12 -m venv .venv
 You can also double-click **Try Panel.cmd** after setup. On Linux, use a virtual environment with the same requirements and run `python -B -m bench.desktop`. The simulator opens no network or serial connection.
 
 - Open **Print → Turbine wheel** to see a static preview. Press **1** to simulate an active job.
-- Press **2**, tap a numbered footprint, then choose **Skip object**. Selection and confirmation are separate. The final remaining part cannot be skipped.
+- Press **3** for a mixed plate. Tap a small model or its number to enlarge just that part. Check the highlighted position, name and image. **Skip object** opens a separate confirmation.
+- Press **2** for [ten identical spacers](docs/screens/objects.png). Use the highlighted position to distinguish copies. The final remaining part cannot be skipped.
 - Press **Home** to reset, or **Escape** to go back. Explore the mesh, heater presets, fan controls and scan models under the relevant menus.
+
+The [part preview guide](docs/OPERATIONS.md#identifying-a-part) covers slicer labels, G-code projections and the outline fallback. RC2 has only been tested offline.
 
 ## What works where
 

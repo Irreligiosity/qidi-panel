@@ -74,6 +74,7 @@ class Frame:
         self.parts = {}
         self.hits = []
         self.photo = None
+        self.photo_zone = (88, 64, 336, 333)
         self.cuts = []
         self.region("base")
         self.add(f"cls {BG}")
@@ -100,6 +101,7 @@ class Frame:
             and prior.photo
             and self.photo[:3] == prior.photo[:3]
             and self.photo[4] == prior.photo[4]
+            and self.photo_zone == prior.photo_zone
         )
 
     def delta(self, prior=None):
@@ -107,13 +109,13 @@ class Frame:
             prior is None or prior.screen != self.screen or self.parts.keys() != prior.parts.keys()
         )
         if reset and self.keeps_photo(prior):
-            # The photo occupies the same 336 x 333 card on both pages. Leave its
-            # pixels in place, even if the UART is still drawing the last detail.
+            # Preserve queued artwork during job/preview and picker/confirm transitions.
+            x, y, w, h = self.photo_zone
             clear = [
-                f"fill 0,0,800,64,{BG}",
-                f"fill 0,64,88,333,{BG}",
-                f"fill 424,64,376,333,{BG}",
-                f"fill 0,397,800,83,{BG}",
+                f"fill 0,0,800,{y},{BG}",
+                f"fill 0,{y},{x},{h},{BG}",
+                f"fill {x + w},{y},{800 - x - w},{h},{BG}",
+                f"fill 0,{y + h},800,{480 - y - h},{BG}",
             ]
             return clear + [
                 cmd

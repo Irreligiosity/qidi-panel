@@ -34,7 +34,13 @@ class PreviewCancelled(Exception):
     pass
 
 
-def segments(path, stop=lambda: False):
+# Use explicit per-layer boundaries. A definition, comment, filename or numeric
+# position on the bed never establishes which toolpath belongs to a part.
+OBJECT = re.compile(rb"EXCLUDE_OBJECT_(START|END)(?:\s+NAME=([A-Za-z0-9_.-]{1,240}))?", re.I)
+MAX_PARTS = 48
+
+
+def segments(path, stop=lambda: False, *, split=False):
     """XYZ walls and surfaces, mm. Retain curves and positive extrusion moves."""
     path = Path(path)
     if not 0 < path.stat().st_size <= MAX_BYTES:
@@ -56,8 +62,15 @@ def segments(path, stop=lambda: False):
         points = array("f")
         spare = array("f")
         step = 1
+        active = None
+        names = {}
+        spelling = {}
+        owners = bytearray()
+        backups = bytearray()
 
         def edge(x0, y0, x1, y1, z, role):
+            if split and active is None:
+                return
             if x1 == x0 and y1 == y0:
                 return
             if max(abs(x0), abs(y0), abs(x1), abs(y1), abs(z)) > 2000:
@@ -71,10 +84,47 @@ def segments(path, stop=lambda: False):
             else:
                 return
             dest.extend((x0, y0, x1, y1, z, role))
+            if split:
+                (owners if role else backups).append(names[active])
 
         for idx, line in enumerate(iter(lambda: f.readline(8192), b"")):
             if not idx % 4096 and stop():
                 raise PreviewCancelled()
+            if split:
+                if len(line) == 8192 and not line.endswith(b"\n"):
+                    if not line.lstrip().startswith(b";"):
+                        raise ValueError("Overlong input line")
+                    # Some slicers store a whole preview in one long comment.
+                    while line and not line.endswith(b"\n"):
+                        if stop():
+                            raise PreviewCancelled()
+                        line = f.readline(8192)
+                    continue
+                line = line.lstrip()
+                if line[:15].upper().startswith(b"EXCLUDE_OBJECT_"):
+                    marker = line.partition(b";")[0].strip()
+                    if marker.upper().startswith(b"EXCLUDE_OBJECT_DEFINE "):
+                        if b"RESET=" in marker.upper() or active is not None:
+                            raise ValueError("Changing object definitions")
+                        continue
+                    match = OBJECT.fullmatch(marker)
+                    if not match:
+                        raise ValueError("Unrecognized object boundary")
+                    name = match[2].decode("ascii").upper() if match[2] else None
+                    if match[1].upper() == b"START":
+                        if active is not None or not name:
+                            raise ValueError("Nested or unnamed object")
+                        if spelling.setdefault(name, match[2]) != match[2]:
+                            raise ValueError("Ambiguous object name")
+                        active = name
+                        names.setdefault(name, len(names))
+                        if len(names) > MAX_PARTS:
+                            raise ValueError("Too many part previews")
+                    else:
+                        if active is None or (name and active != name):
+                            raise ValueError("Mismatched object end")
+                        active = None
+                    continue
             if line.startswith((b";LAYER_CHANGE", b";LAYER:")):
                 layer += 1
                 role = 1
@@ -137,6 +187,8 @@ def segments(path, stop=lambda: False):
                 for k in range(0, len(points), 12):
                     compact.extend(points[k : k + 6])
                 points = compact
+                if split:
+                    owners = owners[::2]
                 step *= 2
             if step > 1 and idx % step:
                 continue
@@ -160,6 +212,17 @@ def segments(path, stop=lambda: False):
                     edge(oldx, oldy, xx, yy, z, role)
                     oldx, oldy = xx, yy
             edge(oldx, oldy, x, y, z, role)
+        if split:
+            if active is not None:
+                raise ValueError("Unclosed object")
+            # Compact the shared edge buffer only once for the whole plate.
+            bins = [array("f") for _ in names]
+            for data, ids in ((points, owners), (spare, backups)):
+                missing = {i for i, group in enumerate(bins) if not group}
+                for k, index in enumerate(ids):
+                    if index in missing:
+                        bins[index].extend(data[6 * k : 6 * k + 6])
+            return {key: bins[i] for key, i in names.items() if bins[i]}
         if len(points) < 6:
             points = spare
         if not points:
@@ -169,11 +232,14 @@ def segments(path, stop=lambda: False):
 
 def raster(path, size=320, stop=lambda: False):
     """Project extrusions with a depth buffer and direction-based face shading."""
-    points = segments(path, stop)
+    return raster_points(segments(path, stop), size, stop)
+
+
+def raster_points(points, size, stop=lambda: False, *, elevated=False):
     co = 0.828
     si = 0.561
-    tilt = 0.48
-    lift = 0.877
+    # With small individual parts, look down further to reveal holes and recesses.
+    tilt, lift = (0.66, 0.7513) if elevated else (0.48, 0.877)
     xx, yy, zz = points[::6] + points[2::6], points[1::6] + points[3::6], points[4::6]
     x0, x1 = min(xx), max(xx)
     y0, y1 = min(yy), max(yy)

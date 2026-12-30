@@ -206,3 +206,131 @@ class Pixels(unittest.TestCase):
         sim.tap("Fans")
         sim.tap("Blower >")
         self.assertFalse(any(h.event[0] == "fan" for h in sim.frame.hits))
+
+
+class PartPicker(unittest.TestCase):
+    def setUp(self):
+        self.sim = Simulator()
+        self.sim.job(3)
+        self.sim.tap("Objects")
+
+    def same_as_redraw(self):
+        from qpanel.thumbnail import commands
+
+        sim = self.sim
+        self.assertFalse(sim.frame.cuts)
+        self.assertFalse(sim.draw.warnings)
+        full = Display().paint(sim.frame.delta()[0])
+        if sim.frame.photo:
+            full.paint(commands(sim.frame.photo[3], *sim.frame.photo[4]))
+        self.assertEqual(full.im.tobytes(), sim.draw.im.tobytes())
+
+    def test_number_map_and_confirmation(self):
+        sim = self.sim
+        wheel = sim.frame.photo
+        self.assertIn(("marker", 0), sim.frame.parts)
+        sim.tap("Part 2")
+        self.assertEqual(sim.c.object_name, "Spacer")
+        self.assertNotEqual(wheel[3], sim.frame.photo[3])
+        self.assertFalse(sim.c.s.excluded)
+        self.same_as_redraw()
+        x, y = layout(sim.c.s.regions, sim.c.s.upper)[2].center
+        at = sim.c.last_release + 0.8
+        sim.event(x, y, True, at)
+        sim.event(x, y, False, at + 0.1)
+        self.assertEqual(sim.c.object_name, "Guide_roller")
+        self.same_as_redraw()
+        roller = sim.frame.photo
+        sim.tap("Skip object")
+        self.assertEqual(sim.c.confirm.action.key, "Guide_roller")
+        self.assertIs(sim.frame.photo[3], roller[3])
+        self.assertFalse(sim.c.s.excluded)
+        self.same_as_redraw()
+        sim.tap("Go back")
+        sim.tap("Next >")
+        self.assertIs(sim.frame.photo[3], wheel[3])
+        self.same_as_redraw()
+        sim.tap("Skip object")
+        sim.tap("Skip part 1")
+        self.assertEqual(sim.c.s.excluded, ("Turbine_wheel",))
+        self.assertFalse(any(h.event[0] == "exclude" for h in sim.frame.hits))
+        self.same_as_redraw()
+
+    def test_missing_preview_and_duplicate_names(self):
+        sim = self.sim
+        sim.backend.part_previews = lambda *_: {}
+        sim.render()
+        self.assertIsNone(sim.frame.photo)
+        self.assertIn("Outline", str(sim.frame.parts["object_header"]))
+        self.same_as_redraw()
+        duplicated = regions([dict(name="Wheel"), dict(name="WHEEL")])
+        sim.backend.status = replace(sim.c.s, regions=duplicated, objects=("Wheel", "WHEEL"))
+        sim.backend.part_previews = lambda *_: {"WHEEL": {"boxes": [], "w": 5, "h": 5}}
+        sim.render()
+        self.assertIsNone(sim.frame.photo)
+        self.assertIn("No part preview", str(sim.frame.parts["part_outline"]))
+
+    def test_locked_mode_can_browse_but_never_skip(self):
+        sim = self.sim
+        sim.backend.mode = "VIEW"
+        sim.render()
+        sim.tap("Part 3")
+        self.assertEqual(sim.frame.photo[0][-1], "Guide_roller")
+        self.assertIn("View only", str(sim.frame.parts["object_label"]))
+        self.assertFalse(any(h.event[0] in ("exclude", "yes") for h in sim.frame.hits))
+        self.assertFalse(sim.c.confirm)
+        self.assertFalse(sim.backend.results)
+        self.same_as_redraw()
+
+    def test_mixed_labels_and_dense_plate(self):
+        sim = self.sim
+        labels = ["very_long_named_part_in_a_batch_of_parts_1", "second_part", "third_part"]
+        plate = regions([dict(name=n, center=[140, 140]) for n in labels])
+        sim.backend.status = replace(sim.c.s, regions=plate, objects=tuple(labels))
+        images = dict(zip((n.upper() for n in labels), sim.c.part_images.values()))
+        sim.backend.part_previews = lambda *_: images
+        sim.render()
+        self.assertNotIn(("marker", 0), sim.frame.parts)
+        self.assertTrue(sim.frame.photo)
+        self.same_as_redraw()
+        for label in ["Next >", "< Prev", "Skip object", "Go back"]:
+            sim.tap(label)
+            self.same_as_redraw()
+
+    def test_queued_serial_image_is_replaced(self):
+        from qpanel.thumbnail import commands
+
+        t = TJC()
+        panel = Panel(t)
+        panel.initial = t.values.copy()
+        t.values.update(bkcmd=3, sendxy=1)
+        loop = DisplayLoop(panel, self.sim.backend)
+        loop.c.go("objects")
+        loop.update()
+        self.assertTrue(loop.queue)
+        loop.step()
+        loop.c.handle("choose", 1)
+        loop.update()
+        image = loop.frame.photo
+        self.assertEqual(image[0][-1], "Spacer")
+        self.assertEqual(list(loop.queue), list(commands(image[3], *image[4])))
+        loop.step()
+        pending = list(loop.queue)
+        loop.c.handle("exclude", "Spacer")
+        loop.update()
+        self.assertEqual(list(loop.queue), pending)
+        self.sim.backend.status = replace(
+            loop.c.s, epoch=loop.c.s.epoch + 1, filename="changed.gcode"
+        )
+        loop.update()
+        self.assertFalse(loop.queue)
+        self.assertFalse(loop.c.confirm)
+        self.assertIsNone(loop.frame.photo)
+
+    def test_offline_demo_handles_unavailable_temperature(self):
+        sim = self.sim
+        sim.backend.status = type(sim.c.s)()
+        sim.backend.last = 0
+        sim.render()
+        self.assertIsNone(sim.c.s.temps[0])
+        self.assertFalse(sim.c.s.can_extrude)

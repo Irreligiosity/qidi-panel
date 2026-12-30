@@ -42,11 +42,11 @@ class DisplayLoop:
         old = self.frame
         photo = new.photo
         last = old.photo if old else None
-        changed = (photo[:3] if photo else None) != (last[:3] if last else None)
+        changed = bool(photo or last) and not new.keeps_photo(old)
         items, reset = new.delta(None if force else old)
         if changed and not reset and last and photo:
             # Same-sized artwork changed while the user stayed on this page.
-            items.extend(new.parts["photo"])
+            items[:0] = new.parts["photo"]
         fresh_art = changed or (reset and not new.keeps_photo(None if force else old))
         if fresh_art:
             if self.queue:

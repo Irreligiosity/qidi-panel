@@ -17,7 +17,7 @@ from .machine import (
     clamp,
     plan,
 )
-from .objectmap import pick
+from .objectmap import mini, pick
 
 
 @dataclass(frozen=True)
@@ -56,6 +56,8 @@ class Controller:
         self.last_job = None
         self.accepted = 0
         self.details = None
+        self.part_images = {}
+        self.part_icons = {}
         self.show_name = 0
         self.last_note = ""
         self.arm = None
@@ -134,6 +136,21 @@ class Controller:
         if self.page == "job" and s.filename:
             f = next((f for f in self.files if f.path == s.filename), File(s.filename))
         self.details = self.backend.detail(f) if f else None
+        images = None
+        if self.page == "objects" and s.ready and s.working and s.regions:
+            job = next((entry for entry in self.files if entry.path == s.filename), None)
+            if job:
+                images = self.backend.part_previews(job, s.epoch)
+            else:
+                images = {}
+        if images is not self.part_images:
+            self.part_images = images
+            self.part_icons = {}
+            if images and len(images) <= 12:
+                for name, image in images.items():
+                    icon = mini(image, large=len(images) <= 4)
+                    if icon:
+                        self.part_icons[name] = icon
 
     def selected(self, s):
         if self.object_name in s.objects:

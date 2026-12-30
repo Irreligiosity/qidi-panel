@@ -27,6 +27,7 @@ DATA = (
     ("Turbine wheel", 4200000, 10800, 42.5, 30.0, 150, 0.20, "PETG"),
     ("Spacer array", 2400000, 5400, 21.0, 12.0, 60, 0.20, "ASA"),
     ("Twin rollers", 880000, 1800, 9.0, 18.0, 90, 0.20, "PLA"),
+    ("Mixed plate", 3800000, 9300, 41.0, 29.0, 145, 0.20, "PLA"),
 )
 
 
@@ -41,6 +42,11 @@ def samples():
     return tuple(picture(sample_png(n), (314, 308)) for n in range(len(DATA)))
 
 
+@lru_cache(maxsize=3)
+def part_sample(index):
+    return picture(sample_png(index, single=True), (264, 122), 960)
+
+
 class Demo:
     mode = "DEMO"
     pending = False
@@ -48,6 +54,7 @@ class Demo:
 
     def __init__(self, photos=True):
         self.results = deque()
+        self._show_parts = photos
         self.maps = tuple(regions(footprints(i)) for i in range(len(DATA)))
         self.files = tuple(
             File(row[0] + ".gcode", row[1], 1700000000 - i * 3600) for i, row in enumerate(DATA)
@@ -106,6 +113,16 @@ class Demo:
     def refresh(self):
         pass
 
+    @lru_cache(maxsize=4)
+    def part_previews(self, file, epoch):
+        if not self._show_parts:
+            return {}
+        index = self.files.index(file)
+        return {
+            r.name.upper(): part_sample(i if index == 3 else index)
+            for i, r in enumerate(self.maps[index])
+        }
+
     def detail(self, file):
         return self.entries.get(file.key, Details(file))
 
@@ -125,10 +142,14 @@ class Demo:
             )
 
         def approach(temp, target):
+            if temp is None:
+                return None
             return round(temp + max(-4, min(8, target - temp)), 1)
 
         temps = tuple(approach(v, d or t) for v, d, t in zip(s.temps, s.targets, (23, 23, 27)))
-        self.status = replace(s, seen=now, temps=temps, can_extrude=temps[0] >= 170, **change)
+        self.status = replace(
+            s, seen=now, temps=temps, can_extrude=temps[0] is not None and temps[0] >= 170, **change
+        )
 
     def submit(self, a):
         s = self.status

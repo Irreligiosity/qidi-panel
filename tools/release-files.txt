@@ -22,6 +22,7 @@ docs/RELEASING.md
 docs/TESTING.md
 docs/screens/home.png
 docs/screens/job.png
+docs/screens/mixed.png
 docs/screens/objects.png
 docs/screens/preview.png
 qpanel/__init__.py
@@ -47,6 +48,7 @@ tests/test_backend.py
 tests/test_deploy.py
 tests/test_interaction.py
 tests/test_linux.py
+tests/test_part_previews.py
 tests/test_previews.py
 tests/test_recovery.py
 tests/test_service.py

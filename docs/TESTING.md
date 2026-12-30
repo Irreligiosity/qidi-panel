@@ -1,22 +1,24 @@
 # Verification and acceptance
 
-**0.1.0-rc.1 · 59 distinct software tests passed · limited VIEW trial on one printer**
+**0.1.0-rc.2 · 72 distinct software tests passed · offline only**
+
+The printer evidence below is for RC1. RC2 has not been installed on a printer or evaluated on a physical LCD.
 
 ## What the evidence covers
 
 An earlier bench build drew 22 views on one original 800 × 480 `TJC8048X250_011R` panel reporting firmware 156 and stock page 66. A temporary serial bridge carried draws and taps with no printer connected. Both 115200 and 921600 baud were exercised. Some previews took several seconds. The final bench session ended by disconnection, so its restore handshake was not observed. No permanent display upgrade was attempted.
 
-That demonstration predates the final object picker, blower page, preview retention and safety checks. The development baseline had 52 distinct software tests. This candidate substitutes generated PNG coverage for a format-specific test and adds seven cases. Neither test count measures physical printer validation. The simulated UI has 23 views. The README images use only generated demo data.
+That demonstration predates the current object picker, blower page, preview retention and safety checks. RC1 had 59 distinct software tests. RC2 adds 13 cases. The images in this checkout use generated demo data.
 
 | Check | Result for this candidate |
 | --- | --- |
-| Windows, Python 3.12.14 and Pillow 13.0.0 | 49 passed, ten Linux-only skips. The launcher exercised a hidden Tk window, taps and reset. Eleven views rendered without reported layout overflow. |
-| Isolated Alpine Linux guest, Python 3.12.16, non-root | 23 passed. Ten are the Linux-only cases above. The other thirteen overlap. Linux pseudo-terminals, an emulated LCD, a loopback server and a simulated service manager were used. |
+| Windows, Python 3.12.14 and Pillow 13.0.0 | 62 passed, ten Linux-only skips. The launcher exercised a hidden Tk window, taps and reset. Fourteen views rendered without reported layout overflow. |
+| Isolated Alpine Linux guest, Python 3.12.16, non-root | 29 passed. Ten are the Linux-only cases above. The other 19 overlap. Linux pseudo-terminals, an emulated LCD, a loopback server and a simulated service manager were used. |
 | Packaged service in simulation | VIEW rendered, browsed files, received taps and blocked a print request. The test server saw zero POSTs. Graceful shutdown restored the simulated LCD. |
 | Deployment and recovery | Tested package repeatability and integrity, extra-file rejection, failed initial activation, update, settings preservation, rollback, failed update recovery, managed removal and reinstall against a simulated manager. |
 | Controls | Checked stale confirmations, rapid taps, firmware version matching, missing or rounded heater data, unsafe moves, job changes, selection of ten footprints and the last-object guard. |
 
-New regression tests cover every command endpoint and the spool proxy in VIEW, preserving the configured stock speed without requesting fast mode, and clearing a stale control permission before the first service start. All three use isolated test doubles.
+The part tests exercise interleaved geometry, curved extrusion paths, file metadata, process cancellation, stale drawings, label matching, missing or duplicate names, crowded bed maps, separate confirmation and VIEW lockout. The real preview subprocess ran on Windows with synthetic text G-code. The Linux suite ran the model tests and the emulated service. Performance at the printer’s actual serial rate is unverified.
 
 ## Printer trial
 
@@ -47,14 +49,14 @@ python -B -m unittest discover -v
 python -B -m bench.desktop --capture build/screens
 ```
 
-Inspect rendered text, tap targets, sample values and model artwork. Compare the four README views with fresh captures using the recorded Pillow version. Rendering can differ across library versions. Never replace public screenshots with captures of live data.
+Inspect rendered text, tap targets, sample values and model artwork. Compare the five images in `docs/screens` with fresh captures using the recorded Pillow version. Rendering can differ across library versions. Never replace public screenshots with captures of live data.
 
 On an isolated Linux host as a regular user, build first, then run the focused suite with working loopback and pseudo-terminals. There is no need to attach hardware, install a service or grant administrative access.
 
 ```sh
 python3 -B -m deploy.build
 python3 -I -B dist/qidi-panel.pyz verify
-python3 -B -m unittest -v tests.test_linux tests.test_service tests.test_deploy tests.test_recovery tests.test_backend.Safety
+python3 -B -m unittest -v tests.test_linux tests.test_service tests.test_deploy tests.test_recovery tests.test_backend.Safety tests.test_part_previews.Models
 ```
 
 ## CI plan
@@ -73,5 +75,5 @@ Record the date, release hash, board revision, LCD firmware, printer OS, Python,
 - [ ] Independently compare the visible badge and status to the host. Verify file list, a generated test thumbnail, navigation, touch count and actual temperatures against an independent interface. Verify no printer commands are sent.
 - [ ] While idle and safe, test orderly service stop, return to the stock screen, restart and normal cold boot in VIEW. Check communication recovery. Test a reviewed update and rollback in VIEW when two releases are available.
 - [ ] Independently verify carriage clearances, calibration, endstops, probe, heating protections and fan wiring. Obtain explicit operator clearance before LIVE. Observe one reversible control such as the case light first. Return to VIEW and verify relocking.
-- [ ] Schedule motion, heaters, extrusion, probe cooling and an expendable multi-object print as separate attended tests. Compare selected name and footprint with the slicer and confirm only the chosen part is skipped. Check pause, resume and cancel separately.
+- [ ] Schedule motion, heaters, extrusion, probe cooling and an expendable multi-object print as separate attended tests. Start with differently shaped parts. In VIEW compare each number, highlighted location, name and rendered shape with the slicer. Check tap response and redraw time on the stock link. In a separately approved LIVE test, verify the selection again at confirmation and confirm only the intended part stops printing. Check pause, resume and cancel separately.
 - [ ] Check disabled startup, removal and recovery during idle maintenance. Recheck all affected steps after changes. Do not advertise support beyond observed combinations.

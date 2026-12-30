@@ -28,6 +28,7 @@ class MoonBackend:
         self.results = deque(maxlen=8)
         self.details = OrderedDict()
         self.wanted = None
+        self._part_result = (None, {})
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._next_poll = threading.Event()
@@ -82,6 +83,7 @@ class MoonBackend:
         with self._lock:
             self.session += 1
             self.wanted = None
+            self._part_result = (None, {})
             self.results.clear()
 
     def _poll(self):
@@ -131,6 +133,17 @@ class MoonBackend:
                 return self.details[f.key]
             return Details(f, loading=True)
 
+    def part_previews(self, f, epoch):
+        """One in-memory plate per job. Never wait for the renderer on a tap."""
+        request = (f, epoch)
+        with self._lock:
+            done, images = self._part_result
+            if request != self.wanted:
+                self.wanted = request
+                if request != done:
+                    self._preview.set()
+            return images if request == done else None
+
     def _render(self):
         while not self._stop.is_set():
             self._preview.wait()
@@ -143,6 +156,18 @@ class MoonBackend:
 
             def cancel(f=f):
                 return self.wanted != f or self._stop.is_set()
+
+            if isinstance(f, tuple):
+                try:
+                    images = self.previews.parts(f[0], cancel)
+                except PreviewCancelled:
+                    continue
+                except Exception:
+                    images = {}
+                with self._lock:
+                    if not cancel():
+                        self._part_result = (f, images)
+                continue
 
             def save(d, f=f):
                 with self._lock:

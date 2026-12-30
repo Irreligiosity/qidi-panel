@@ -11,6 +11,8 @@ def footprint_plate(index):
         return [(140, 140, 92)]
     if index == 1:
         return [(40 + 50 * i, y, 20) for y in (185, 95) for i in range(5)]
+    if index == 3:
+        return [(87, 202, 55), (208, 202, 34), (153, 71, 40)]
     return [(82, 140, 48), (198, 140, 48)]
 
 
@@ -20,7 +22,9 @@ def footprints(index):
         theta = [k * math.tau / 24 for k in range(24)]
         items.append(
             {
-                "name": ("Wheel", "Spacer", "Roller")[index] + "_" + str(i + 1),
+                "name": ("Turbine_wheel", "Spacer", "Guide_roller")[i]
+                if index == 3
+                else ("Wheel", "Spacer", "Roller")[index] + "_" + str(i + 1),
                 "center": [x, y],
                 "polygon": [[x + radius * math.cos(a), y + radius * math.sin(a)] for a in theta],
             }
@@ -61,20 +65,22 @@ def _face(index, x, y, height):
     return 0
 
 
-@lru_cache(maxsize=3)
-def sample_png(index):
+@lru_cache(maxsize=8)
+def sample_png(index, single=False):
     side = 320
     rgba = bytearray(side * side * 4)
-    ink = ((68, 207, 239), (254, 167, 71), (97, 224, 177))[index]
-    height = (0.32, 0.45, 0.58)[index]
-    for x, y, radius in footprint_plate(index):
-        scale = (1.57, 1.08, 1.40)[index]
+    plate = [(140, 140, 92)] if single else footprint_plate(index)
+    for i, (x, y, radius) in enumerate(plate):
+        shape = i if index == 3 else index
+        ink = ((68, 207, 239), (254, 167, 71), (97, 224, 177))[shape]
+        height = (0.32, 0.45, 0.58)[shape]
+        scale = 1.45 if single else (1.57, 1.08, 1.40, 1.02)[index]
         r = radius * scale
         cx = side / 2 + (x - 140) * scale
         cy = side / 2 - (y - 140) * scale - height * r / 2
         for row in range(int(cy - 0.74 * r), int(cy + (0.74 + height) * r) + 1):
             for col in range(int(cx - r), int(cx + r) + 1):
-                light = _face(index, (col - cx) / r, (row - cy) / r, height)
+                light = _face(shape, (col - cx) / r, (row - cy) / r, height)
                 if light:
                     pos = 4 * (side * row + col)
                     rgba[pos : pos + 4] = bytes([min(255, round(c * light)) for c in ink] + [255])

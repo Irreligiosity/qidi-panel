@@ -13,7 +13,7 @@ The project uses [GPL-3.0-only](../LICENSE) for the code, documentation, fixture
 
 The maintainer used OpenAI Codex to develop this project. The initial review covered the original working files, the selected release files and the generated screenshots. It identified no unresolved third-party material in this release. The working directory lacked a complete Git history, and the review cannot establish exclusive ownership of every AI-assisted element.
 
-`qpanel/art.py` draws icons from lines and simple shapes. `bench/fixtures.py` generates the geometry and previews for the simulator. The display’s built-in fonts stay on the device. The names of other display services in the installer are used to detect a busy port.
+`qpanel/art.py` draws icons from lines and simple shapes. `bench/fixtures.py` generates the geometry and previews for the simulator. The mixed plate uses those same generated shapes. `tests/test_part_previews.py` creates its own labeled extrusion paths. The runtime projects the active job locally. No personal model or captured toolpath is included. The display’s built-in fonts stay on the device. The names of other display services in the installer are used to detect a busy port.
 
 ## License text
 

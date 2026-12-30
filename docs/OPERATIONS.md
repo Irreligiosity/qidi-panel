@@ -107,6 +107,18 @@ The service uses `~/.local/share/qidi-panel` for releases and `~/.config/qidi-pa
 
 `settings.json` accepts only `port`, `baud`, `toolpath` and `macros`. Defaults are 7125, 921600, true and the three BEEP macros. Use an empty macro list unless each definition has been checked. If authentication is required, create the owner-only configuration directory and `moonraker.key` privately on the host before Check. Use mode 0700 for that directory and 0600 for the key. Never put credentials in the checkout, command line or an issue. Edit settings only while stopped and restart in VIEW.
 
+## Identifying a part
+
+On **Skip object**, tap a model, its number or a numbered footprint. **Prev** and **Next** work even if the map has no coordinates. Check the new number, highlighted bed position and name against the slicer. On a crowded plate or when drawings would overlap, the map keeps its numbers and the selected part still gets the larger preview when available. Icons can appear for up to 12 well-spaced parts.
+
+- **G-code** shows an approximate projection of the extrusion paths for the selected name. It can take time to draw. A slicer thumbnail of the whole plate cannot identify one part.
+- **Outline** shows the footprint supplied by Klipper. Without a usable footprint or a matching projection, the panel shows the name and reports that no preview is available.
+- **Model** in the simulator uses generated examples. Actual projections can look different, particularly for thin features and supports.
+
+For individual projections leave `toolpath` enabled. The active local text file must match the file list metadata. Use unique names and balanced `EXCLUDE_OBJECT_START NAME=...` and `EXCLUDE_OBJECT_END` markers. Missing or ambiguous markers, a changed file and render limits can prevent previews. The renderer accepts files up to 135 MiB and at most 48 named parts. It does not save individual projections to disk.
+
+Selecting a part never sends an exclusion. **VIEW** keeps the action locked. In **LIVE**, **Skip object** opens a second step with the selected part still visible. Use the highlighted position to distinguish identical copies. If the name or position is uncertain, go back. Exclusion cannot be undone during that print.
+
 ## Troubleshooting
 
 | Symptom | First check |

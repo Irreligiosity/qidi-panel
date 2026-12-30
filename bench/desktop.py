@@ -36,7 +36,7 @@ class Simulator:
         ops, full = f.delta(self.frame)
         image = f.photo
         key = image[:3] if image else None
-        if key != self.photo and self.photo and image and not full:
+        if self.photo and image and not full and not f.keeps_photo(self.frame):
             ops.extend(f.parts["photo"])
         if image and not f.keeps_photo(self.frame):
             ops.extend(commands(image[3], *image[4]))
@@ -95,7 +95,7 @@ def capture(path):
     save("job")
     sim.job(1)
     sim.tap("Objects")
-    sim.c.handle("choose", 4)
+    sim.tap("Part 5")
     save("objects")
     sim.tap("Skip object")
     save("skip")
@@ -113,6 +113,13 @@ def capture(path):
     sim.reset()
     sim.tap("Move")
     save("move")
+    sim.job(3)
+    sim.tap("Objects")
+    save("mixed")
+    sim.tap("Part 2")
+    save("second-part")
+    sim.tap("Part 3")
+    save("third-part")
     sim.reset()
     sim.backend.mode = "VIEW"
     sim.render()
@@ -157,7 +164,7 @@ def desktop(check=False):
             sim.reset()
         else:
             sim.job(n)
-            if n == 1:
+            if n in (1, 3):
                 sim.c.go("objects")
                 sim.render()
         refresh()
@@ -175,12 +182,18 @@ def desktop(check=False):
     root.bind("<Home>", lambda e: jump(None))
     root.bind("1", lambda e: jump(0))
     root.bind("2", lambda e: jump(1))
+    root.bind("3", lambda e: jump(3))
     tools = tk.Frame(root, bg="#080f16")
     tools.pack(fill="x")
     tk.Label(
         tools, text="Offline demo", fg="#ffba64", bg="#080f16", font=("Segoe UI", 11, "bold")
     ).pack(side="left", padx=15, pady=12)
-    for label, index in [("Reset", None), ("Simulate print", 0), ("10-part bed", 1)]:
+    for label, index in [
+        ("Reset", None),
+        ("Simulate print", 0),
+        ("10-part bed", 1),
+        ("Mixed plate", 3),
+    ]:
         tk.Button(
             tools,
             text=label,
@@ -204,6 +217,12 @@ def desktop(check=False):
         assert sim.c.page == "files"
         jump(1)
         assert sim.c.page == "objects" and len(sim.c.s.objects) == 10
+        assert sim.frame.photo
+        jump(3)
+        assert sim.c.page == "objects" and len(sim.c.s.objects) == 3
+        before = sim.frame.photo
+        sim.tap("Next >")
+        assert before and sim.frame.photo and before[3] != sim.frame.photo[3]
         jump(None)
         assert sim.c.page == "home"
         root.destroy()
