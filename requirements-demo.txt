@@ -1,0 +1,2 @@
+# The printer service can run with only the Python standard library.
+Pillow>=10.1
