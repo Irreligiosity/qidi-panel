@@ -2,9 +2,9 @@
 
 **Use the original X-Plus 3 touchscreen with a mainline Klipper setup.** QIDI Panel is an independent community project. It runs on the printer’s Linux host and talks to Moonraker. It draws on the factory serial LCD and reads taps through the existing connector. The design needs no second display computer, permanent bridge or LCD firmware flash.
 
-**0.1.0-rc.2 · offline candidate · RC1 tested in VIEW on one X-Plus 3**
+**0.1.0-rc.2 · experimental · installed in VIEW on one X-Plus 3**
 
-In the RC1 printer trial the original touchscreen connected through the printer’s own UART. The service reported a ready display, read Klipper status and registered a touch at **115200 baud**. Start at this speed. The faster link dropped twice on this host.
+Start at **115200 baud**. The RC1 trial recorded a tap at this speed after two failed attempts at 921600. After the [RC2 update](docs/TESTING.md#rc2-update-in-view), the service reported a ready LCD in four checks over 34 seconds. It recorded no taps. Screen appearance and touch response still need a hands-on check with RC2.
 
 **VIEW blocks printer commands, including the on-screen stop.** Keep an independent stop available. Motion, heating, print controls and object exclusion have only been tested in software. See the [test record](docs/TESTING.md) for the exact setup and open checks.
 
@@ -33,7 +33,7 @@ You can also double-click **Try Panel.cmd** after setup. On Linux, use a virtual
 - Press **2** for [ten identical spacers](docs/screens/objects.png). Use the highlighted position to distinguish copies. The final remaining part cannot be skipped.
 - Press **Home** to reset, or **Escape** to go back. Explore the mesh, heater presets, fan controls and scan models under the relevant menus.
 
-The [part preview guide](docs/OPERATIONS.md#identifying-a-part) covers slicer labels, G-code projections and the outline fallback. RC2 has only been tested offline.
+The [part preview guide](docs/OPERATIONS.md#identifying-a-part) covers slicer labels, G-code projections and the outline fallback. The new object picker has only been tested in software.
 
 ## What works where
 

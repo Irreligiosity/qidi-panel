@@ -1,8 +1,6 @@
 # Verification and acceptance
 
-**0.1.0-rc.2 · 72 distinct software tests passed · offline only**
-
-The printer evidence below is for RC1. RC2 has not been installed on a printer or evaluated on a physical LCD.
+**0.1.0-rc.2 · 72 distinct software tests passed · limited VIEW check on one printer**
 
 ## What the evidence covers
 
@@ -22,6 +20,8 @@ The part tests exercise interleaved geometry, curved extrusion paths, file metad
 
 ## Printer trial
 
+### RC1 installation
+
 On 30 December 2026 the `0.1.0-rc.1-e4c972cf95ae` runtime was installed in VIEW on a single modified X-Plus 3. This was an idle connectivity test. No test print was started.
 
 | Component | Observation |
@@ -34,7 +34,15 @@ On 30 December 2026 the `0.1.0-rc.1-e4c972cf95ae` runtime was installed in VIEW 
 | Read-only checks | A separate client trial matched the profile, read status, detected configured fan and object-exclusion capabilities and decoded two PNG previews. No user data from those checks is included. |
 | Printer state | All four stepper drivers reported disabled before and after installation. Both velocities and all three heater targets read zero. The queue was empty. No motion, heater, fan or print command was sent by the installer. |
 
-The install used the archive entry point over SSH. The Windows remote transport was not exercised against the printer. A heartbeat shows protocol status. It cannot verify every pixel, temperature, tap or physical movement. No cold start with the service installed, on-device upgrade, removal, rollback, LIVE action, probe scan, actual heating, motion, print or object exclusion has been validated.
+### RC2 update in VIEW
+
+Later on 30 December 2026, the same X-Plus 3 received `0.1.0-rc.2-49f2a6bc4446` in locked VIEW. A local rebuild of [source commit `b4b7b66`](https://github.com/Irreligiosity/qidi-panel/commit/b4b7b6687ce0d164a16188733557cbc3ef47051b) matched the recorded package SHA-256. Only the panel service restarted. The host did not reboot. Settings and the Klipper and Moonraker processes were unchanged.
+
+All 18 read-only checks passed twice before the update and four times afterward. The four readings spanned 34 seconds. Each showed a ready LCD at 115200 baud, Klipper Ready and no LIVE permission. All four drivers reported disabled, velocities and heater targets were zero and the queue was empty. The updater sent no motion or heating commands.
+
+All 20 active files and all 20 retained RC1 files matched their respective packages. Rollback was available but was not exercised. Both operations ran the Python archive over SSH. The remote functions of `Panel.ps1` remain untested on the printer.
+
+**RC2 recorded zero taps during the check.** The heartbeat reports link status only. Screen appearance, touch, the object picker, cold boot, removal, LIVE controls, probe scans, motion, heating, printing and object exclusion still require supervised checks after reassembly.
 
 ## Repeat the checks
 
@@ -71,9 +79,10 @@ Record the date, release hash, board revision, LCD firmware, printer OS, Python,
 
 - [ ] Complete mechanical assembly and wiring inspection first. Check the original connector with power off. Remove the bench adapter. Establish an independent stop and recovery path.
 - [ ] With operator clearance and the printer idle, verify the host key, account, UART mapping and exclusive ownership. Compare the detected profile, active macros, probe, heater limits and fan pins with the intended hardware. Keep controls locked.
-- [x] Install in VIEW on the tested profile. Confirm the release, service state, fresh heartbeat, working link speed, absent control flag and at least one received touch.
-- [ ] Independently compare the visible badge and status to the host. Verify file list, a generated test thumbnail, navigation, touch count and actual temperatures against an independent interface. Verify no printer commands are sent.
-- [ ] While idle and safe, test orderly service stop, return to the stock screen, restart and normal cold boot in VIEW. Check communication recovery. Test a reviewed update and rollback in VIEW when two releases are available.
+- [x] RC1 registered a tap during the VIEW installation check. The service was active with a fresh heartbeat at 115200 baud and no control flag.
+- [x] The RC2 update passed the idle VIEW, serial link and file checks above.
+- [ ] On RC2, independently compare the visible badge and status to the host. Verify file list, a generated test thumbnail, navigation, touch count and actual temperatures against an independent interface. Verify no printer commands are sent.
+- [ ] While idle and safe, test orderly service stop, return to the stock screen, restart and normal cold boot in VIEW. Check communication recovery. Test rollback to the verified prior release in VIEW during a separately approved maintenance session.
 - [ ] Independently verify carriage clearances, calibration, endstops, probe, heating protections and fan wiring. Obtain explicit operator clearance before LIVE. Observe one reversible control such as the case light first. Return to VIEW and verify relocking.
 - [ ] Schedule motion, heaters, extrusion, probe cooling and an expendable multi-object print as separate attended tests. Start with differently shaped parts. In VIEW compare each number, highlighted location, name and rendered shape with the slicer. Check tap response and redraw time on the stock link. In a separately approved LIVE test, verify the selection again at confirmation and confirm only the intended part stops printing. Check pause, resume and cancel separately.
 - [ ] Check disabled startup, removal and recovery during idle maintenance. Recheck all affected steps after changes. Do not advertise support beyond observed combinations.
